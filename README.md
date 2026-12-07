@@ -1,6 +1,8 @@
 # bayorbayor
 
-Office lunch, split fair. A one-page app for splitting the office lunch bill. Each person's share includes Malaysian SST, and you can share the result to WhatsApp.
+What we eat on a daily basis, and easy to calculate hehe :)
+
+A one-page app for splitting the office lunch bill. Each person's share includes Malaysian SST, and you can share the result to WhatsApp.
 
 ## Features
 

@@ -30,6 +30,8 @@ header{border-top:8px solid var(--brick);background:var(--yel);padding:22px max(
 h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;color:var(--ink)}
 h1 em{font-style:normal;color:var(--brick)}
 header p{color:var(--ink)!important;opacity:.75}
+header p:first-of-type{opacity:1;font-weight:700;font-size:17px}
+header .sub2{font-size:14px;margin-top:2px}
 header p{margin:4px 0 0;color:var(--mute)}
 .meta{display:flex;gap:10px;flex-wrap:wrap}
 .meta{width:100%;display:grid;grid-template-columns:160px repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
@@ -39,7 +41,7 @@ header p{margin:4px 0 0;color:var(--mute)}
 .meta input{border:1.5px solid var(--ink);background:var(--paper);border-radius:12px;padding:10px 12px;min-height:44px;width:100%;color:var(--ink);font-weight:400}
 </style>
 <header>
-  <div><h1>bayor<em>bayor</em></h1><p>Office lunch, split fair. Add who ordered what. SST, service, delivery and packing are worked out per person.</p></div>
+  <div><h1>bayor<em>bayor</em></h1><p>What we eat on a daily basis, and easy to calculate hehe :)</p><p class="sub2">Add who ordered what. SST, service, delivery and packing are worked out per person.</p></div>
   <div class="meta">
     <label class="mf">Date<input type="date" id="date"></label>
     <label class="mf">Restaurant<input id="place" placeholder="e.g. Restoran Pelita"></label>
