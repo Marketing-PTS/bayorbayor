@@ -31,6 +31,7 @@ body.locked .gate{display:grid;place-items:center;min-height:100vh;min-height:10
 .gbox{background:var(--paper);border-radius:22px;padding:28px 24px;width:min(380px,100%);box-shadow:0 20px 40px -24px #7a3a1a99;text-align:center}
 .gbox h1{margin:0 0 4px}
 .gbox p{margin:0 0 18px;color:var(--mute);font-size:15px}
+.gbox input[type=password][hidden]{display:none}
 .gbox input[type=password]{width:100%;border:1.5px solid var(--ink);border-radius:12px;padding:12px 14px;min-height:48px;background:var(--bg);text-align:center;letter-spacing:.05em}
 .gbox button{width:100%;margin-top:10px;min-height:48px;border-radius:14px;border:0;background:var(--pink);color:#fff;font-weight:700}
 .gbox label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-size:14px;color:var(--mute);min-height:36px}
@@ -40,9 +41,10 @@ body.locked .gate{display:grid;place-items:center;min-height:100vh;min-height:10
 <div class="gate">
   <form class="gbox" id="gform" autocomplete="off">
     <h1>bayor<em style="font-style:normal;color:var(--brick)">bayor</em></h1>
-    <p>What we eat on a daily basis, and easy to calculate hehe :)</p>
+    <p id="gintro">What we eat on a daily basis, and easy to calculate hehe :)</p>
     <input type="password" id="gpw" placeholder="Password" aria-label="Password" autocomplete="current-password">
-    <button type="submit">Open</button>
+    <input type="password" id="gadm" placeholder="Admin password (only you)" aria-label="Admin password" hidden style="margin-top:8px">
+    <button type="submit" id="gbtn">Open</button>
     <label><input type="checkbox" id="gkeep" checked> Remember on this device</label>
     <div class="gerr" id="gerr" role="alert"></div>
   </form>
@@ -225,7 +227,8 @@ aside{position:sticky;top:12px;align-self:start}
     <div id="hlist"><p class="hempty">Loading past lunches…</p></div>
     <div id="pwBox" hidden style="margin-top:22px;background:var(--paper);border-radius:16px;padding:14px;flex-wrap:wrap;gap:8px;align-items:center">
       <b style="flex:1 1 200px">Change the app password <small style="font-weight:400;color:var(--mute)">· only you see this</small></b>
-      <input type="password" id="npw" placeholder="New password (6+ characters)" aria-label="New password" style="flex:1 1 220px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;background:var(--bg)">
+      <input type="password" id="apw" placeholder="Admin password" aria-label="Admin password" hidden style="flex:1 1 180px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;background:var(--bg)">
+      <input type="password" id="npw" placeholder="New office password (6+ characters)" aria-label="New password" style="flex:1 1 220px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;background:var(--bg)">
       <button class="add" id="setpw" style="border-style:solid">Save password</button>
       <span class="hint" id="pwmsg" style="flex-basis:100%;margin:0"></span>
     </div>
@@ -462,9 +465,18 @@ let isOwner=false;
 const checkLock=()=>{if(isOwner||remembered()===lockHash)document.body.classList.remove('locked');else{document.body.classList.add('locked');setTimeout(()=>$('gpw').focus(),50)}};
 const PK='bayorbayor-pass';
 let mode='detect';
+function showNetPwBox(){$('pwBox').hidden=false;$('pwBox').style.display='flex';$('apw').hidden=false;$('pwBox').querySelector('small').textContent='· needs your admin password'}
 function lockNet(){netPw=null;try{localStorage.removeItem(PK);sessionStorage.removeItem(PK)}catch(e){}document.body.classList.add('locked');$('gerr').textContent='Please enter the password again.'}
 $('gform').addEventListener('submit',async e=>{e.preventDefault();
   const pw=$('gpw').value;await detected;
+  if(mode==='setup'){
+    const adm=$('gadm').value;
+    if(pw.length<6||adm.length<6){$('gerr').textContent='Use 6 or more characters for both.';return}
+    if(pw===adm){$('gerr').textContent='Make the admin password different from the office one.';return}
+    try{const r=await fetch('/api/setup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw,admin:adm})});if(!r.ok){const j=await r.json().catch(()=>({}));$('gerr').textContent=j.error||'Could not set up. Refresh and try again.';return}}
+    catch(err){$('gerr').textContent='Can’t reach the server. Check your connection.';return}
+    mode='net';$('gadm').hidden=true;$('gadm').value='';showNetPwBox();
+  }
   if(mode==='net'){
     let ok=false;try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw})});ok=r.ok}catch(err){$('gerr').textContent='Can’t reach the server. Check your connection.';return}
     if(ok){netPw=pw;try{($('gkeep').checked?localStorage:sessionStorage).setItem(PK,pw)}catch(err){}$('gerr').textContent='';$('gpw').value='';document.body.classList.remove('locked');loadNet()}
@@ -477,6 +489,14 @@ $('gform').addEventListener('submit',async e=>{e.preventDefault();
 });
 $('setpw').onclick=async()=>{
   const v=$('npw').value;if(v.length<6){$('pwmsg').textContent='Use at least 6 characters.';return}
+  if(mode==='net'){
+    try{const r=await fetch('/api/password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({admin:$('apw').value,password:v})});const j=await r.json().catch(()=>({}));
+      if(!r.ok){$('pwmsg').textContent=j.error||'Could not change it right now.';return}
+      netPw=v;try{(localStorage.getItem(PK)?localStorage:sessionStorage).setItem(PK,v)}catch(e){}
+      $('npw').value='';$('apw').value='';$('pwmsg').textContent='Changed. Tell the group the new password. Everyone else will be asked for it.'}
+    catch(e){$('pwmsg').textContent='Can’t reach the server right now.'}
+    return;
+  }
   try{const h=await sha(v);await db.doc('config/lock').set({hash:h});try{localStorage.setItem(LK,h)}catch(e){}$('npw').value='';$('pwmsg').textContent='Saved. Everyone else will need the new password next time they open it.'}
   catch(e){$('pwmsg').textContent='Could not save the password right now.'}
 };
@@ -500,11 +520,16 @@ if(window.claude){
 let detected=Promise.resolve();
 if(!window.claude){
   detected=(async()=>{
-    try{const c=new AbortController();const t=setTimeout(()=>c.abort(),4000);const r=await fetch('/api/health',{signal:c.signal,cache:'no-store'});clearTimeout(t);const j=r.ok&&await r.json();if(j&&j.app==='bayorbayor'&&j.configured)mode='net'}catch(e){}
-    if(mode!=='net'){mode='local';checkLock();return startLocal()}
+    try{const c=new AbortController();const t=setTimeout(()=>c.abort(),4000);const r=await fetch('/api/health',{signal:c.signal,cache:'no-store'});clearTimeout(t);const j=r.ok&&await r.json();if(j&&j.app==='bayorbayor')mode=j.configured?'net':'setup'}catch(e){}
+    if(mode!=='net'&&mode!=='setup'){mode='local';checkLock();return startLocal()}
+    if(mode==='setup'){
+      document.body.classList.add('locked');$('gadm').hidden=false;$('gbtn').textContent='Set up bayorbayor';
+      $('gintro').textContent='First time here! Choose an office password to share with everyone, and an admin password only you know (you’ll use it to change passwords later).';
+      $('gpw').placeholder='Office password';$('gpw').focus();
+    }else showNetPwBox();
     $('hnote').textContent='Shared with everyone who has the password. Tap “Save to past lunches” after each lunch.';
     let saved=null;try{saved=localStorage.getItem(PK)||sessionStorage.getItem(PK)}catch(e){}
-    if(saved){netPw=saved;document.body.classList.remove('locked');await loadNet()}else{document.body.classList.add('locked');$('gpw').focus()}
+    if(mode==='net'&&saved){netPw=saved;document.body.classList.remove('locked');await loadNet()}else{document.body.classList.add('locked');$('gpw').focus()}
     setInterval(()=>{if(document.visibilityState==='visible')loadNet()},20000);
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadNet()});
   })();

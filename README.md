@@ -20,16 +20,15 @@ A one-page app for splitting the office lunch bill. Each person's share includes
 
 ## Run it on Netlify (shared history + password)
 
-On Netlify, everyone who knows the password sees the same past lunches. They're stored in Netlify Blobs, and the password is checked on the server.
+On Netlify, everyone who knows the office password sees the same past lunches, stored in Netlify Blobs. Passwords are checked on the server.
 
-1. In Netlify: **Add new project → Import an existing project → GitHub →** pick `bayorbayor`. Leave the build settings as they are and deploy.
-2. Go to **Project configuration → Environment variables → Add a variable**:
-   - Key: `APP_PASSWORD`
-   - Value: the password your office will use
-3. Go to **Deploys → Trigger deploy → Deploy project**, so the password takes effect.
-4. Share the `*.netlify.app` link in the WhatsApp group with the password.
+**Easiest (drag and drop):** sign in at [app.netlify.com/drop](https://app.netlify.com/drop) and drop `bayorbayor-netlify.zip` (or this whole folder). Or connect this GitHub repo to Netlify.
 
-To change the password later, edit `APP_PASSWORD` and redeploy. Everyone will be asked for the new one.
+**First time you open the site**, it asks you to choose:
+- an **office password**, to share with everyone
+- an **admin password**, only for you
+
+**To change the office password later**, scroll to the bottom of the app, type your admin password and the new office password. Everyone else will be asked for the new one.
 
 ## Other ways to open it
 
