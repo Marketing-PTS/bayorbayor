@@ -18,9 +18,19 @@ A one-page app for splitting the office lunch bill. Each person's share includes
 - **Past lunches**: save each lunch by date, search by name, food, restaurant or creator, filter by month, and open an old lunch to check or reshare it
 - Export as a **PNG receipt**, copy as **WhatsApp-formatted text**, or open WhatsApp with the message ready
 
-## Use it
+## Run it on Netlify (shared history + password)
 
-It's a single `index.html` with no build step. Open it in a browser, or turn on GitHub Pages:
-**Settings → Pages → Source: Deploy from a branch → `main` / root**.
+On Netlify, everyone who knows the password sees the same past lunches. They're stored in Netlify Blobs, and the password is checked on the server.
 
-Data (including past lunches) is saved in your browser's local storage only, so history stays on the device you used.
+1. In Netlify: **Add new project → Import an existing project → GitHub →** pick `bayorbayor`. Leave the build settings as they are and deploy.
+2. Go to **Project configuration → Environment variables → Add a variable**:
+   - Key: `APP_PASSWORD`
+   - Value: the password your office will use
+3. Go to **Deploys → Trigger deploy → Deploy project**, so the password takes effect.
+4. Share the `*.netlify.app` link in the WhatsApp group with the password.
+
+To change the password later, edit `APP_PASSWORD` and redeploy. Everyone will be asked for the new one.
+
+## Other ways to open it
+
+Opened anywhere else (GitHub Pages, or the file on your computer), it still works, but past lunches are saved on that device only and the password lock is a light one.

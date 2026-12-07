@@ -23,7 +23,30 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body class="locked">
+<style>
+body.locked>*:not(.gate):not(script):not(style){display:none!important}
+.gate{display:none}
+body.locked .gate{display:grid;place-items:center;min-height:100vh;min-height:100dvh;background:var(--yel);padding:24px;border-top:8px solid var(--brick)}
+.gbox{background:var(--paper);border-radius:22px;padding:28px 24px;width:min(380px,100%);box-shadow:0 20px 40px -24px #7a3a1a99;text-align:center}
+.gbox h1{margin:0 0 4px}
+.gbox p{margin:0 0 18px;color:var(--mute);font-size:15px}
+.gbox input[type=password]{width:100%;border:1.5px solid var(--ink);border-radius:12px;padding:12px 14px;min-height:48px;background:var(--bg);text-align:center;letter-spacing:.05em}
+.gbox button{width:100%;margin-top:10px;min-height:48px;border-radius:14px;border:0;background:var(--pink);color:#fff;font-weight:700}
+.gbox label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;font-size:14px;color:var(--mute);min-height:36px}
+.gbox label input{accent-color:var(--pink);width:18px;height:18px}
+.gerr{color:var(--brick);font-weight:700;font-size:14px;min-height:20px;margin-top:8px}
+</style>
+<div class="gate">
+  <form class="gbox" id="gform" autocomplete="off">
+    <h1>bayor<em style="font-style:normal;color:var(--brick)">bayor</em></h1>
+    <p>What we eat on a daily basis, and easy to calculate hehe :)</p>
+    <input type="password" id="gpw" placeholder="Password" aria-label="Password" autocomplete="current-password">
+    <button type="submit">Open</button>
+    <label><input type="checkbox" id="gkeep" checked> Remember on this device</label>
+    <div class="gerr" id="gerr" role="alert"></div>
+  </form>
+</div>
 
 <style>
 header{border-top:8px solid var(--brick);background:var(--yel);padding:22px max(4vw,16px) 18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
@@ -200,6 +223,12 @@ aside{position:sticky;top:12px;align-self:start}
       <span class="hsum" id="hsum"></span>
     </div>
     <div id="hlist"><p class="hempty">Loading past lunches…</p></div>
+    <div id="pwBox" hidden style="margin-top:22px;background:var(--paper);border-radius:16px;padding:14px;flex-wrap:wrap;gap:8px;align-items:center">
+      <b style="flex:1 1 200px">Change the app password <small style="font-weight:400;color:var(--mute)">· only you see this</small></b>
+      <input type="password" id="npw" placeholder="New password (6+ characters)" aria-label="New password" style="flex:1 1 220px;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;background:var(--bg)">
+      <button class="add" id="setpw" style="border-style:solid">Save password</button>
+      <span class="hint" id="pwmsg" style="flex-basis:100%;margin:0"></span>
+    </div>
   </div>
 </section>
 
@@ -351,7 +380,11 @@ $('copyImg').onclick=async()=>{if(!R.rows.length)return toast('Add an order firs
 $('copyTxt').onclick=async()=>{try{await navigator.clipboard.writeText(text());toast('Copied. Paste it into the lunch group.')}catch(e){toast('Copy was blocked. Use Open in WhatsApp instead.')}};
 // ---------- Past lunches ----------
 const HKEY='lunch-split-history';
-let hist=[],db=null;
+let hist=[],db=null,netPw=null;
+// Netlify shared server (only when deployed on Netlify with netlify/functions/api.mjs)
+const api=async(method,path,body)=>{const r=await fetch('/api'+path,{method,headers:{'content-type':'application/json','x-pass':netPw||''},body:body?JSON.stringify(body):undefined});if(r.status===401){lockNet();throw new Error('unauthorized')}if(!r.ok)throw new Error('http '+r.status);return r.json()};
+let netBusy=false;
+async function loadNet(){if(netBusy||!netPw)return;netBusy=true;try{const all=await api('GET','/lunches');if(Array.isArray(all)){hist=all;renderHist()}}catch(e){if(!hist.length)$('hlist').innerHTML='<p class="hempty">Can’t reach past lunches right now.</p>'}finally{netBusy=false}}
 const record=()=>{const o={};for(const k of optIds)o[k]=val(k);
   return{date:o.date||today(),place:o.place,payee:o.payee,by:o.by,people:JSON.parse(JSON.stringify(people)),o,
     rows:R.rows.map(r=>({name:r.name,total:Math.round(r.total*100)/100,items:r.items.map(i=>i.d).filter(Boolean)})),
@@ -363,6 +396,7 @@ async function saveLunch(quiet){
   const rec=record();
   try{
     if(db)await db.collection('lunches').doc(cur).set(rec);
+    else if(netPw){await api('PUT','/lunches/'+cur,rec);await loadNet()}
     else{const h=localHist().filter(x=>x.id!==cur);h.push({...rec,id:cur});localStorage.setItem(HKEY,JSON.stringify(h));hist=h;renderHist()}
     if(!quiet)toast('Saved to past lunches.');
   }catch(e){if(!quiet)toast(e&&e.code==='quota_exceeded'?'Storage is full. Delete some old lunches first.':'Could not save right now. Try again in a moment.')}
@@ -412,22 +446,69 @@ $('hlist').addEventListener('click',async e=>{
   }else{
     if(pendingDel!==id){pendingDel=id;b.textContent='Tap again to delete';setTimeout(()=>{if(pendingDel===id){pendingDel=null;b.textContent='Delete'}},3000);return}
     pendingDel=null;
-    try{if(db)await db.collection('lunches').doc(id).delete();else{hist=localHist().filter(x=>x.id!==id);localStorage.setItem(HKEY,JSON.stringify(hist));renderHist()}
+    try{if(db)await db.collection('lunches').doc(id).delete();else if(netPw){await api('DELETE','/lunches/'+id);await loadNet()}else{hist=localHist().filter(x=>x.id!==id);localStorage.setItem(HKEY,JSON.stringify(hist));renderHist()}
       if(id===cur){cur=uid();loaded=false;save()}}catch(err){toast('Could not delete right now.')}
   }
 });
 function startLocal(){hist=localHist();$('hnote').textContent='Saved on this device only. Tap “Save to past lunches” after each lunch.';renderHist()}
 
+// ---------- Password gate ----------
+// Default password hash (sha256 of "bayorbayor:" + password). The owner can change it in the app.
+let lockHash='4a8e607c0672ef3d17ab20c4ba902cc3284a3038551ddbea516ec1a093aad69b';
+const LK='bayorbayor-unlock';
+const sha=async t=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bayorbayor:'+t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const remembered=()=>{try{return localStorage.getItem(LK)||sessionStorage.getItem(LK)}catch(e){return null}};
+let isOwner=false;
+const checkLock=()=>{if(isOwner||remembered()===lockHash)document.body.classList.remove('locked');else{document.body.classList.add('locked');setTimeout(()=>$('gpw').focus(),50)}};
+const PK='bayorbayor-pass';
+let mode='detect';
+function lockNet(){netPw=null;try{localStorage.removeItem(PK);sessionStorage.removeItem(PK)}catch(e){}document.body.classList.add('locked');$('gerr').textContent='Please enter the password again.'}
+$('gform').addEventListener('submit',async e=>{e.preventDefault();
+  const pw=$('gpw').value;await detected;
+  if(mode==='net'){
+    let ok=false;try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw})});ok=r.ok}catch(err){$('gerr').textContent='Can’t reach the server. Check your connection.';return}
+    if(ok){netPw=pw;try{($('gkeep').checked?localStorage:sessionStorage).setItem(PK,pw)}catch(err){}$('gerr').textContent='';$('gpw').value='';document.body.classList.remove('locked');loadNet()}
+    else{$('gerr').textContent='Wrong password. Ask whoever runs bayorbayor.';$('gpw').select()}
+    return;
+  }
+  const h=await sha(pw);
+  if(h===lockHash){try{($('gkeep').checked?localStorage:sessionStorage).setItem(LK,h)}catch(err){}$('gerr').textContent='';$('gpw').value='';document.body.classList.remove('locked')}
+  else{$('gerr').textContent='Wrong password. Ask whoever runs bayorbayor.';$('gpw').select()}
+});
+$('setpw').onclick=async()=>{
+  const v=$('npw').value;if(v.length<6){$('pwmsg').textContent='Use at least 6 characters.';return}
+  try{const h=await sha(v);await db.doc('config/lock').set({hash:h});try{localStorage.setItem(LK,h)}catch(e){}$('npw').value='';$('pwmsg').textContent='Saved. Everyone else will need the new password next time they open it.'}
+  catch(e){$('pwmsg').textContent='Could not save the password right now.'}
+};
 renderPeople();calc();
 if(window.claude){
   (async()=>{
+    try{const u=await window.claude.use('user');isOwner=!!(u&&await u.isOwner())}catch(e){}
     try{db=await window.claude.use('db')}catch(e){db=null}
+    if(db){
+      if(isOwner){$('pwBox').hidden=false;$('pwBox').style.display='flex'}
+      db.doc('config/lock').onSnapshot(d=>{const h=d.exists&&d.data().hash;if(typeof h==='string'&&/^[0-9a-f]{64}$/.test(h))lockHash=h;checkLock()},()=>{});
+    }
+    checkLock();
     if(!db)return startLocal();
     const t=setTimeout(()=>{if(!hist.length)$('hlist').innerHTML='<p class="hempty">Can’t reach past lunches yet. Check your connection.</p>'},10000);
     db.collection('lunches').onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(t);hist=snap.docs.map(d=>({...d.data(),id:d.id}));renderHist()},
       err=>{clearTimeout(t);$('hlist').innerHTML='<p class="hempty">Past lunches aren’t available right now.</p>'});
   })();
-}else startLocal();
+}
+// Outside Claude: use the Netlify server if it's there, otherwise this device only
+let detected=Promise.resolve();
+if(!window.claude){
+  detected=(async()=>{
+    try{const c=new AbortController();const t=setTimeout(()=>c.abort(),4000);const r=await fetch('/api/health',{signal:c.signal,cache:'no-store'});clearTimeout(t);const j=r.ok&&await r.json();if(j&&j.app==='bayorbayor'&&j.configured)mode='net'}catch(e){}
+    if(mode!=='net'){mode='local';checkLock();return startLocal()}
+    $('hnote').textContent='Shared with everyone who has the password. Tap “Save to past lunches” after each lunch.';
+    let saved=null;try{saved=localStorage.getItem(PK)||sessionStorage.getItem(PK)}catch(e){}
+    if(saved){netPw=saved;document.body.classList.remove('locked');await loadNet()}else{document.body.classList.add('locked');$('gpw').focus()}
+    setInterval(()=>{if(document.visibilityState==='visible')loadNet()},20000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadNet()});
+  })();
+}else checkLock();
 if(window.claude){(async()=>{try{dl=await window.claude.use('downloads')}catch(e){}if(dl)$('savePng').hidden=false})()}
 else{
   // Standalone (e.g. GitHub Pages): share sheet on phones, normal download elsewhere
