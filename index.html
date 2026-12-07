@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bayorbayor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brisk, friendly money tool for an office WhatsApp group.
+   IDEA: a printed restaurant docket, torn into one slip per person.
+   PICTURE: the live per-person slips with big RM totals beside the inputs.
+   COLOUR/TYPE: butter-yellow ground, brick orange totals, orchid #BC43AC for controls; Plus Jakarta Sans throughout; always light.
+   LAYOUT: inputs left, sticky docket right; stacks under 900px. */
+:root{color-scheme:light;--bg:#FFF6D6;--ink:#3A1F12;--mute:#86644F;--line:#F0D58A;--card:#FFE7A1;--paper:#FFFDF5;--yel:#FFD447;--brick:#C2512B;--pink:#BC43AC;--red:var(--pink)}
+:root[data-theme]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-weight:800;letter-spacing:-.02em}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:8px solid var(--brick);background:var(--yel);padding:22px max(4vw,16px) 18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;color:var(--ink)}
+h1 em{font-style:normal;color:var(--brick)}
+header p{color:var(--ink)!important;opacity:.75}
+header p{margin:4px 0 0;color:var(--mute)}
+.meta{display:flex;gap:10px;flex-wrap:wrap}
+.meta{width:100%;display:grid;grid-template-columns:160px repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+@media(max-width:900px){.meta{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.meta{grid-template-columns:minmax(0,1fr)}}
+.mf{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
+.mf{color:var(--ink)!important}
+.meta input{border:1.5px solid var(--ink);background:var(--paper);border-radius:12px;padding:10px 12px;min-height:44px;width:100%;color:var(--ink);font-weight:400}
+</style>
+<header>
+  <div><h1>bayor<em>bayor</em></h1><p>Office lunch, split fair. Add who ordered what. SST, service, delivery and packing are worked out per person.</p></div>
+  <div class="meta">
+    <label class="mf">Date<input type="date" id="date"></label>
+    <label class="mf">Restaurant<input id="place" placeholder="e.g. Restoran Pelita"></label>
+    <label class="mf">Pay to<input id="payee" placeholder="e.g. Afi · Maybank 1234…"></label>
+    <label class="mf">Created by<input id="by" placeholder="Your name"></label>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px;padding:16px max(4vw,16px) 48px;max-width:1300px;margin:auto}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.sec{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 8px}
+.person{background:var(--card);border-radius:18px;border:1.5px solid var(--line);padding:14px;margin-bottom:12px}
+.ph{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.ph input{flex:1;font-weight:700;border:0;border-bottom:2px dashed var(--brick);background:transparent;padding:8px 2px;min-height:44px;font-size:18px}
+.x{border:0;background:transparent;color:var(--mute);width:44px;height:44px;border-radius:8px;font-size:22px;line-height:1}
+.x:hover{color:var(--red);background:var(--line)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 110px auto 44px;gap:6px;align-items:center;margin-bottom:6px}
+.item input[type=text],.item input[type=number]{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+.item input[type=number]{text-align:right}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:0 12px;min-height:44px;font-size:14px;font-weight:600;user-select:none;background:var(--paper);cursor:pointer;white-space:nowrap}
+.chip input{width:18px;height:18px;accent-color:var(--red);margin:0}
+.chip:has(input:checked){border-color:var(--pink);color:var(--pink);background:#F8E1F4}
+@media(max-width:480px){.item{grid-template-columns:minmax(0,1fr) 92px 44px}.item .chip{grid-column:1/3;justify-self:start;min-height:36px}.item .x{grid-row:1;grid-column:3}}
+.add{border:1.5px dashed var(--brick);color:var(--brick);background:transparent;border-radius:12px;min-height:44px;padding:0 14px;font-weight:600}
+.add.big{width:100%;border-style:solid;background:var(--brick);color:#FFF6D6;font-size:17px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+</style>
+<main class="wrap">
+<section>
+  <div class="sec">Orders <span id="sample" class="hint"></span></div>
+  <div id="people"></div>
+  <button class="add big" id="addP">+ Add person</button>
+
+<style>
+.opts{display:grid;gap:10px}
+.opt{border:1.5px solid var(--line);background:var(--paper);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+.opt .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.sw{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px;cursor:pointer;flex:1 1 200px}
+.sw input{appearance:none;width:46px;height:28px;border-radius:99px;background:var(--line);position:relative;margin:0;flex:none;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:left .15s}
+.sw input:checked{background:var(--red)}.sw input:checked::after{left:21px}
+.f{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.f input,.f select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;min-height:44px;width:96px;text-align:right;color:var(--ink)}
+.f select{width:auto;text-align:left}
+.opt[data-off] .row+.row,.opt[data-off] .f{opacity:.4;pointer-events:none}
+</style>
+  <div class="sec">Tax &amp; charges</div>
+  <div class="opts">
+    <div class="opt" id="o-sst"><div class="row">
+      <label class="sw"><input type="checkbox" id="sstOn" checked> SST</label>
+      <label class="f">Rate <input type="number" id="sstRate" value="6" step="0.5" min="0" inputmode="decimal">%</label></div>
+      <p class="hint" style="margin:0">Tick or untick SST on each item above. Food &amp; drinks at restaurants are 6% in Malaysia.</p></div>
+    <div class="opt" id="o-sc"><div class="row">
+      <label class="sw"><input type="checkbox" id="scOn"> Service charge</label>
+      <label class="f">Rate <input type="number" id="scRate" value="10" step="1" min="0" inputmode="decimal">%</label></div>
+      <div class="row"><label class="sw" style="font-weight:400;font-size:15px"><input type="checkbox" id="sstOnSc" checked> Charge SST on the service charge too</label></div></div>
+    <div class="opt" id="o-del"><div class="row">
+      <label class="sw"><input type="checkbox" id="delOn"> Delivery fee</label>
+      <label class="f">RM <input type="number" id="del" value="5" step="0.5" min="0" inputmode="decimal"></label>
+      <label class="f"><select id="delMode"><option value="eq">Split equally</option><option value="pro">By order size</option></select></label></div></div>
+    <div class="opt" id="o-pack"><div class="row">
+      <label class="sw"><input type="checkbox" id="packOn"> Packing charge</label>
+      <label class="f">RM <input type="number" id="pack" value="0.5" step="0.1" min="0" inputmode="decimal"></label>
+      <label class="f"><select id="packMode"><option value="item">Per item</option><option value="eq">Total, split equally</option><option value="pro">Total, by order size</option></select></label></div></div>
+    <div class="opt" id="o-disc"><div class="row">
+      <label class="sw"><input type="checkbox" id="discOn"> Discount / voucher</label>
+      <label class="f">RM <input type="number" id="disc" value="0" step="0.5" min="0" inputmode="decimal"></label></div>
+      <p class="hint" style="margin:0">Shared out by order size.</p></div>
+    <div class="opt"><div class="row">
+      <label class="sw"><input type="checkbox" id="round5"> Round each person to 5 sen</label></div></div>
+    <div class="opt"><div class="row">
+      <span class="sw" style="cursor:default">Check against receipt</span>
+      <label class="f">RM <input type="number" id="receipt" placeholder="0.00" step="0.01" inputmode="decimal"></label></div>
+      <p class="hint" id="recMsg" style="margin:0">Type the bill total to make sure it all adds up.</p></div>
+  </div>
+  <p class="hint" style="margin-top:16px"><button class="add" id="reset">Start a new lunch</button></p>
+</section>
+
+<style>
+aside{position:sticky;top:12px;align-self:start}
+@media(max-width:900px){aside{position:static}}
+.docket{background:var(--paper);border:1.5px solid var(--line);border-top:10px solid var(--yel);border-radius:6px;box-shadow:0 18px 40px -24px #7a3a1a88;padding:22px 20px 10px;position:relative}
+.docket::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:linear-gradient(-45deg,transparent 7px,var(--paper) 0) 0 0/14px 10px,linear-gradient(45deg,transparent 7px,var(--paper) 0) 0 0/14px 10px;filter:drop-shadow(0 1px 0 var(--line))}
+.grand{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:3px solid var(--brick);padding-bottom:10px}
+.grand .num{font-size:clamp(34px,5vw,48px);line-height:1;white-space:nowrap}
+.grand small{color:var(--mute);font-size:13px}
+.slip{border-bottom:2px dashed var(--line);padding:12px 0}
+.slip .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.slip .top b{font-size:18px;overflow-wrap:anywhere}
+.slip .top .num{font-size:26px;white-space:nowrap;color:var(--brick)}
+.brk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;font-size:14px;color:var(--mute);margin-top:4px}
+.brk span:nth-child(even){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);padding:20px 0;text-align:center}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px}
+.acts button,.acts a{min-height:48px;border-radius:14px;border:1.5px solid var(--pink);background:var(--paper);color:var(--pink)!important;font-weight:600;display:flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);padding:0 10px;text-align:center}
+.acts .wide{grid-column:1/-1;background:var(--brick)!important;border-color:var(--brick)!important}
+.acts .pri{background:var(--pink);border-color:var(--pink);color:#fff!important}
+#toast{min-height:22px;font-size:14px;margin:10px 2px 0;color:var(--mute)}
+</style>
+<aside id="split">
+  <div class="docket" id="docket">
+    <div class="grand"><div><small id="dtitle">Total</small><div class="num" id="gt">RM 0.00</div></div><small id="gcount"></small></div>
+    <div id="slips"></div>
+  </div>
+  <div class="acts">
+    <button class="pri wide" id="saveLunch">Save to past lunches</button>
+    <button class="pri" id="savePng" hidden>Save PNG</button>
+    <button id="copyImg">Copy image</button>
+    <button id="copyTxt">Copy text for WhatsApp</button>
+    <a id="wa" href="#" target="_blank" rel="noopener">Open in WhatsApp</a>
+  </div>
+  <p id="toast" role="status"></p>
+</aside>
+<style>
+.mbar{display:none}
+@media(max-width:900px){.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--brick);color:#FFF6D6;padding:10px 16px calc(10px + env(safe-area-inset-bottom));align-items:center;justify-content:space-between;gap:12px}
+.mbar .num{font-size:24px}.mbar a{color:#FFF6D6;font-weight:600;min-height:44px;display:flex;align-items:center;padding:0 14px;border:1.5px solid #FFF6D6;border-radius:12px;text-decoration:none}body{padding-bottom:76px}}
+</style>
+<div class="mbar"><span class="num" id="mt">RM 0.00</span><a href="#split">See split &amp; share</a></div>
+</main>
+
+<style>
+.hist{background:var(--yel);padding:28px max(4vw,16px) 40px}
+.hist .in{max-width:1300px;margin:auto}
+.hist h2{font-size:clamp(26px,4vw,36px);margin:0 0 4px;line-height:1.1}
+.hist .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 18px}
+.hist .bar input,.hist .bar select{border:1.5px solid var(--ink);background:var(--paper);border-radius:12px;padding:10px 12px;min-height:44px;flex:1 1 220px;max-width:360px}
+.hist .bar select{flex:0 1 180px}
+.hsum{font-weight:700;margin-left:auto;white-space:nowrap}
+.mon{font-size:13px;font-weight:700;color:var(--ink);opacity:.7;margin:18px 0 8px}
+.lunch{background:var(--paper);border-radius:16px;border:1.5px solid var(--line);padding:12px 14px;margin-bottom:8px;display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+.lunch.cur{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink) inset}
+.dd{grid-row:span 2;text-align:center;border-right:2px dashed var(--line);padding-right:10px}
+.dd b{display:block;font-size:28px;line-height:1;font-weight:800;color:var(--brick)}
+.dd span{font-size:13px;color:var(--mute)}
+.lt{font-weight:700;overflow-wrap:anywhere}
+.lt small{font-weight:400;color:var(--mute)}
+.lm{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.lm mark{background:#F8E1F4;color:var(--pink);border-radius:6px;padding:0 4px;font-weight:700}
+.la{grid-row:span 2;display:flex;flex-direction:column;align-items:end;gap:6px}
+.la .num{font-size:22px;white-space:nowrap}
+.la div{display:flex;gap:6px}
+.la button{min-height:40px;border-radius:10px;border:1.5px solid var(--pink);background:var(--paper);color:var(--pink);font-weight:600;padding:0 12px;font-size:14px}
+.la button.del{border-color:var(--line);color:var(--mute)}
+@media(max-width:560px){.lunch{grid-template-columns:56px minmax(0,1fr)}.dd{grid-row:span 2;padding-right:8px}.la{grid-row:auto;grid-column:2;flex-direction:row;justify-content:space-between;align-items:center}.lm{grid-column:1/-1;border-top:2px dashed var(--line);padding-top:6px;margin-top:4px}}
+.hempty{background:var(--paper);border-radius:16px;padding:22px;text-align:center;color:var(--mute)}
+</style>
+<section class="hist" id="past">
+  <div class="in">
+    <h2>Past lunches</h2>
+    <p class="hint" id="hnote" style="color:var(--ink);opacity:.75;margin:0">Tap “Save to past lunches” after each lunch, then come back here to check dates and amounts.</p>
+    <div class="bar">
+      <input id="hq" type="search" placeholder="Search a name, food, restaurant or creator" aria-label="Search past lunches">
+      <select id="hm" aria-label="Month"><option value="">All months</option></select>
+      <span class="hsum" id="hsum"></span>
+    </div>
+    <div id="hlist"><p class="hempty">Loading past lunches…</p></div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rm=n=>'RM '+(Math.round(n*100)/100).toFixed(2);
+const n2=n=>(Math.round(n*100)/100).toFixed(2);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const KEY='lunch-split-v1';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const day=(opts)=>{const v=$('date').value||today();const [Y,M,D]=v.split('-').map(Number);return new Date(Y,M-1,D).toLocaleDateString('en-MY',opts)};
+$('date').value=today();
+const ME='bayorbayor-me';const myName=()=>{try{return localStorage.getItem(ME)||''}catch(e){return''}};
+const optIds=['date','place','payee','by','sstOn','sstRate','scOn','scRate','sstOnSc','delOn','del','delMode','packOn','pack','packMode','discOn','disc','round5','receipt'];
+
+const sample=()=>[
+  {id:uid(),name:'Afi',items:[{id:uid(),d:'Nasi lemak ayam goreng',p:12.9,t:true},{id:uid(),d:'Teh o ais limau',p:3.5,t:true}]},
+  {id:uid(),name:'Hana',items:[{id:uid(),d:'Mee goreng mamak',p:9.5,t:true},{id:uid(),d:'Mineral water',p:2,t:false}]},
+  {id:uid(),name:'Jason',items:[{id:uid(),d:'Chicken chop',p:16.9,t:true},{id:uid(),d:'Milo ais',p:4.5,t:true}]}
+];
+let people=sample(),isSample=true,cur=uid(),loaded=false;
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.people){people=s.people;isSample=!!s.isSample;if(s.cur)cur=s.cur;loaded=!!s.loaded;for(const k of optIds){const el=$(k);if((k!=='date'||loaded)&&k in s.o)el.type==='checkbox'?el.checked=s.o[k]:el.value=s.o[k]}}}catch(e){}
+
+const val=k=>{const el=$(k);return el.type==='checkbox'?el.checked:el.type==='number'?(parseFloat(el.value)||0):el.value};
+const save=()=>{try{const o={};for(const k of optIds)o[k]=val(k);localStorage.setItem(KEY,JSON.stringify({people,o,isSample,cur,loaded}))}catch(e){}};
+
+function renderPeople(){
+  $('sample').textContent=isSample?'· sample orders, replace with yours':'';
+  $('people').innerHTML=people.map((p,i)=>`<div class="person" data-p="${p.id}">
+    <div class="ph"><input data-f="name" value="${esc(p.name)}" placeholder="Name ${i+1}" aria-label="Name"><button class="x" data-a="delP" aria-label="Remove person">×</button></div>
+    ${p.items.map(it=>`<div class="item" data-i="${it.id}">
+      <input type="text" data-f="d" value="${esc(it.d)}" placeholder="Item" aria-label="Item">
+      <input type="number" data-f="p" value="${it.p===''?'':it.p}" placeholder="RM" step="0.01" min="0" inputmode="decimal" aria-label="Price in RM">
+      <label class="chip"><input type="checkbox" data-f="t" ${it.t?'checked':''}> SST</label>
+      <button class="x" data-a="delI" aria-label="Remove item">×</button></div>`).join('')}
+    <button class="add" data-a="addI">+ Item</button></div>`).join('');
+}
+const findP=el=>people.find(p=>p.id===el.closest('[data-p]').dataset.p);
+const findI=(p,el)=>p.items.find(i=>i.id===el.closest('[data-i]').dataset.i);
+
+$('people').addEventListener('input',e=>{
+  const f=e.target.dataset.f;if(!f)return;const p=findP(e.target);isSample=false;
+  if(f==='name')p.name=e.target.value;
+  else{const it=findI(p,e.target);it[f]=f==='t'?e.target.checked:f==='p'?(e.target.value===''?'':parseFloat(e.target.value)||0):e.target.value}
+  calc();
+});
+$('people').addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]')?.dataset.a;if(!a)return;const p=findP(e.target);isSample=false;
+  if(a==='delP')people=people.filter(x=>x!==p);
+  if(a==='delI')p.items=p.items.filter(x=>x!==findI(p,e.target));
+  if(a==='addI'){const id=uid();p.items.push({id,d:'',p:'',t:true});renderPeople();calc();document.querySelector(`[data-i="${id}"] input`).focus();return}
+  renderPeople();calc();
+});
+$('addP').onclick=()=>{const id=uid();people.push({id,name:'',items:[{id:uid(),d:'',p:'',t:true}]});isSample=false;renderPeople();calc();document.querySelector(`[data-p="${id}"] input`).focus()};
+$('reset').onclick=()=>{cur=uid();loaded=false;$('by').value=myName();people=[{id:uid(),name:'',items:[{id:uid(),d:'',p:'',t:true}]}];isSample=false;$('receipt').value='';$('date').value=today();$('discOn').checked=false;renderPeople();calc();renderHist()};
+for(const k of optIds)$(k).addEventListener('input',calc);
+$('by').addEventListener('change',()=>{try{localStorage.setItem(ME,$('by').value.trim())}catch(e){}});
+if(!$('by').value)$('by').value=myName();
+
+let R=null;
+function calc(){
+  const o={};for(const k of optIds)o[k]=val(k);
+  for(const [id,k] of [['o-sst','sstOn'],['o-sc','scOn'],['o-del','delOn'],['o-pack','packOn'],['o-disc','discOn']])$(id).toggleAttribute('data-off',!o[k]);
+  const sst=o.sstOn?o.sstRate/100:0,sc=o.scOn?o.scRate/100:0;
+  const act=people.map(p=>({p,items:p.items.filter(i=>+i.p>0)})).filter(x=>x.p.name.trim()||x.items.length);
+  const n=act.length;
+  const subs=act.map(x=>x.items.reduce((s,i)=>s+ +i.p,0));
+  const tot=subs.reduce((a,b)=>a+b,0);
+  const share=(amt,mode,i)=>mode==='eq'?(n?amt/n:0):(tot?amt*subs[i]/tot:0);
+  const rows=act.map((x,i)=>{
+    const sub=subs[i],taxable=x.items.filter(it=>it.t).reduce((s,it)=>s+ +it.p,0);
+    const svc=sub*sc;
+    const tax=taxable*sst+(o.sstOnSc?taxable*sc*sst:0);
+    const del=o.delOn?share(o.del,o.delMode,i):0;
+    const pack=o.packOn?(o.packMode==='item'?o.pack*x.items.length:share(o.pack,o.packMode,i)):0;
+    const disc=o.discOn?share(o.disc,'pro',i):0;
+    let total=sub+svc+tax+del+pack-disc;
+    total=o.round5?Math.round(total*20)/20:Math.round(total*100)/100;
+    return{name:x.p.name.trim()||'Person '+(i+1),items:x.items,sub,svc,tax,del,pack,disc,total};
+  });
+  const grand=rows.reduce((s,r)=>s+r.total,0);
+  R={o,rows,grand,sst,sc};
+  $('gt').textContent=rm(grand);$('mt').textContent=rm(grand);
+  $('gcount').textContent=n?`${n} ${n===1?'person':'people'}`:'';
+  $('dtitle').textContent=(o.place?o.place+' · ':'')+day({weekday:'short',day:'numeric',month:'short'});
+  $('slips').innerHTML=rows.length?rows.map(r=>`<div class="slip"><div class="top"><b>${esc(r.name)}</b><span class="num">${rm(r.total)}</span></div>
+    <div class="brk">${r.items.map(i=>`<span>${esc(i.d||'Item')}${i.t&&o.sstOn?'':' · no SST'}</span><span>${n2(+i.p)}</span>`).join('')}
+    ${lines(r,o).map(([l,v])=>`<span>${l}</span><span>${v}</span>`).join('')}</div></div>`).join(''):'<p class="empty">Add a person and their order to see the split.</p>';
+  const rec=o.receipt;
+  if(rec>0){const d=Math.round((grand-rec)*100)/100;$('recMsg').textContent=Math.abs(d)<0.06?'Matches the receipt.':`Split is ${rm(Math.abs(d))} ${d>0?'more':'less'} than the receipt. Check prices or charges.`;$('recMsg').style.color=Math.abs(d)<0.06?'':'var(--red)'}
+  else{$('recMsg').textContent='Type the bill total to make sure it all adds up.';$('recMsg').style.color=''}
+  $('wa').href='https://wa.me/?text='+encodeURIComponent(text());
+  save();
+}
+function lines(r,o){
+  const L=[];
+  if(r.svc)L.push([`Service ${o.scRate}%`,n2(r.svc)]);
+  if(r.tax)L.push([`SST ${o.sstRate}%`,n2(r.tax)]);
+  if(r.del)L.push(['Delivery',n2(r.del)]);
+  if(r.pack)L.push(['Packing',n2(r.pack)]);
+  if(r.disc)L.push(['Discount','−'+n2(r.disc)]);
+  return L;
+}
+function text(){
+  if(!R)return'';const o=R.o;
+  let t=`*bayorbayor${o.place?' – '+o.place:''}*\n${day({weekday:'short',day:'numeric',month:'short',year:'numeric'})}\n\n`;
+  for(const r of R.rows){t+=`*${r.name}* — *${rm(r.total)}*\n`;for(const i of r.items)t+=`  ${i.d||'Item'}${i.t||!o.sstOn?'':' (no SST)'}  ${n2(+i.p)}\n`;for(const [l,v] of lines(r,o))t+=`  _${l}  ${v}_\n`;t+='\n'}
+  t+=`*Total: ${rm(R.grand)}*\n`;
+  const ex=[];if(o.sstOn)ex.push(`SST ${o.sstRate}%`);if(o.scOn)ex.push(`service ${o.scRate}%`);if(o.delOn)ex.push(`delivery RM ${n2(o.del)}`);if(o.packOn)ex.push(`packing RM ${n2(o.pack)}${o.packMode==='item'?'/item':''}`);if(o.discOn&&o.disc)ex.push(`discount RM ${n2(o.disc)}`);
+  if(ex.length)t+=`_Incl. ${ex.join(', ')}_\n`;
+  if(o.payee)t+=`\nPay to: ${o.payee}`;
+  if(o.by)t+=`\n_Created by ${o.by}_`;
+  return t.trim();
+}
+
+async function png(){
+  await document.fonts.ready;
+  const o=R.o,W=720,S=2,pad=44,c=document.createElement('canvas'),x=c.getContext('2d');
+  let h=pad+120;for(const r of R.rows)h+=58+r.items.length*28+lines(r,o).length*26+18;h+=110+(o.payee?34:0)+(o.by?30:0);
+  c.width=W*S;c.height=h*S;x.scale(S,S);
+  x.fillStyle='#FFFDF5';x.fillRect(0,0,W,h);x.fillStyle='#FFD447';x.fillRect(0,0,W,138);x.fillStyle='#C2512B';x.fillRect(0,0,W,10);x.fillRect(0,h-10,W,10);
+  const F=(w,s)=>{x.font=`${w==800?800:w==600?700:400} ${s}px "Plus Jakarta Sans", system-ui, sans-serif`};
+  const R2=(s,y)=>x.fillText(s,W-pad-x.measureText(s).width,y);
+  let y=pad+30;
+  F(800,36);x.fillStyle='#3A1F12';x.fillText('bayor',pad,y);const lw=x.measureText('bayor').width;x.fillStyle='#C2512B';x.fillText('bayor',pad+lw,y);
+  F(400,17);x.fillStyle='#5C3A26';y+=30;x.fillText((o.place?o.place+'  ·  ':'')+day({weekday:'long',day:'numeric',month:'long',year:'numeric'}),pad,y);
+  y+=40;
+  for(const r of R.rows){
+    y+=34;F(600,22);x.fillStyle='#3A1F12';x.fillText(r.name.slice(0,30),pad,y);F(800,26);x.fillStyle='#C2512B';R2(rm(r.total),y);
+    y+=8;F(400,16);x.fillStyle='#5C3A26';
+    for(const i of r.items){y+=28;x.fillText(((i.d||'Item')+(i.t&&o.sstOn?'':'  (no SST)')).slice(0,48),pad+4,y);R2(n2(+i.p),y)}
+    x.fillStyle='#9A7A64';F(400,15);
+    for(const [l,v] of lines(r,o)){y+=26;x.fillText(l,pad+4,y);R2(v,y)}
+    y+=22;x.strokeStyle='#E9C96A';x.lineWidth=2;x.setLineDash([6,6]);x.beginPath();x.moveTo(pad,y);x.lineTo(W-pad,y);x.stroke();x.setLineDash([]);
+  }
+  y+=50;F(600,20);x.fillStyle='#3A1F12';x.fillText('Total',pad,y);F(800,36);x.fillStyle='#BC43AC';R2(rm(R.grand),y+2);
+  const ex=[];if(o.sstOn)ex.push(`SST ${o.sstRate}%`);if(o.scOn)ex.push(`Service ${o.scRate}%`);if(o.delOn)ex.push(`Delivery RM ${n2(o.del)}`);if(o.packOn)ex.push(`Packing RM ${n2(o.pack)}${o.packMode==='item'?'/item':''}`);if(o.discOn&&o.disc)ex.push(`Discount RM ${n2(o.disc)}`);
+  y+=34;F(400,15);x.fillStyle='#86644F';x.fillText(ex.length?'Includes '+ex.join(' · '):'No extra charges',pad,y);
+  if(o.payee){y+=34;F(600,17);x.fillStyle='#3A1F12';x.fillText('Pay to: '+o.payee.slice(0,60),pad,y)}
+  if(o.by){y+=30;F(400,15);x.fillStyle='#86644F';x.fillText('Created by '+o.by.slice(0,50),pad,y)}
+  return new Promise(res=>c.toBlob(res,'image/png'));
+}
+const toast=m=>{$('toast').textContent=m};
+let dl=null;
+$('savePng').onclick=async()=>{if(!R.rows.length)return toast('Add an order first.');try{await dl.save({filename:`bayorbayor-${$('date').value||today()}.png`,data:await png()});toast('Saved. Share it to your WhatsApp group.')}catch(e){toast(e&&e.code==='declined'?'Save cancelled.':'Could not save here. Try Copy image or Copy text.')}};
+$('copyImg').onclick=async()=>{if(!R.rows.length)return toast('Add an order first.');try{await navigator.clipboard.write([new ClipboardItem({'image/png':png()})]);toast('Image copied. Paste it in WhatsApp (works on WhatsApp Web/desktop).')}catch(e){toast('This browser won’t copy images here. Use Save PNG or Copy text instead.')}};
+$('copyTxt').onclick=async()=>{try{await navigator.clipboard.writeText(text());toast('Copied. Paste it into the lunch group.')}catch(e){toast('Copy was blocked. Use Open in WhatsApp instead.')}};
+// ---------- Past lunches ----------
+const HKEY='lunch-split-history';
+let hist=[],db=null;
+const record=()=>{const o={};for(const k of optIds)o[k]=val(k);
+  return{date:o.date||today(),place:o.place,payee:o.payee,by:o.by,people:JSON.parse(JSON.stringify(people)),o,
+    rows:R.rows.map(r=>({name:r.name,total:Math.round(r.total*100)/100,items:r.items.map(i=>i.d).filter(Boolean)})),
+    grand:Math.round(R.grand*100)/100,savedAt:Date.now()}};
+const localHist=()=>{try{return JSON.parse(localStorage.getItem(HKEY))||[]}catch(e){return[]}};
+async function saveLunch(quiet){
+  if(!R.rows.length){if(!quiet)toast('Add an order first.');return}
+  if(isSample){if(!quiet)toast('These are sample orders. Put in your real lunch first.');return}
+  const rec=record();
+  try{
+    if(db)await db.collection('lunches').doc(cur).set(rec);
+    else{const h=localHist().filter(x=>x.id!==cur);h.push({...rec,id:cur});localStorage.setItem(HKEY,JSON.stringify(h));hist=h;renderHist()}
+    if(!quiet)toast('Saved to past lunches.');
+  }catch(e){if(!quiet)toast(e&&e.code==='quota_exceeded'?'Storage is full. Delete some old lunches first.':'Could not save right now. Try again in a moment.')}
+}
+$('saveLunch').onclick=()=>saveLunch(false);
+for(const id of ['savePng','copyImg','copyTxt','wa'])$(id).addEventListener('click',()=>saveLunch(true));
+const pd=d=>{const [Y,M,D]=String(d).split('-').map(Number);return new Date(Y,M-1,D)};
+function renderHist(){
+  const q=$('hq').value.trim().toLowerCase(),m=$('hm').value;
+  const months=[...new Set(hist.map(h=>String(h.date).slice(0,7)))].sort().reverse();
+  const keep=$('hm').value;
+  $('hm').innerHTML='<option value="">All months</option>'+months.map(k=>`<option value="${esc(k)}">${esc(pd(k+'-01').toLocaleDateString('en-MY',{month:'long',year:'numeric'}))}</option>`).join('');
+  $('hm').value=months.includes(keep)?keep:'';
+  let list=hist.filter(h=>!m||String(h.date).startsWith(m));
+  const match=(h)=>!q||[h.place,h.by,...(h.rows||[]).flatMap(r=>[r.name,...(r.items||[])])].some(t=>String(t||'').toLowerCase().includes(q));
+  list=list.filter(match).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.savedAt-a.savedAt);
+  // when searching a name, total what that person paid in the shown lunches
+  let who=0,whoN=0;
+  if(q)for(const h of list)for(const r of h.rows||[])if(String(r.name).toLowerCase().includes(q)){who+=+r.total||0;whoN++}
+  const sum=list.reduce((s,h)=>s+(+h.grand||0),0);
+  $('hsum').textContent=!hist.length?'':whoN?`${whoN} lunch${whoN>1?'es':''} · ${rm(who)} for “${$('hq').value.trim()}”`:`${list.length} lunch${list.length===1?'':'es'} · ${rm(sum)}`;
+  if(!hist.length){$('hlist').innerHTML='<p class="hempty">No lunches saved yet. Fill in today’s orders and tap “Save to past lunches”.</p>';return}
+  if(!list.length){$('hlist').innerHTML='<p class="hempty">Nothing matches that search.</p>';return}
+  let out='',lastM='';
+  for(const h of list){
+    const mk=String(h.date).slice(0,7);
+    if(mk!==lastM){out+=`<div class="mon">${esc(pd(mk+'-01').toLocaleDateString('en-MY',{month:'long',year:'numeric'}))}</div>`;lastM=mk}
+    const d=pd(h.date);
+    const names=(h.rows||[]).map(r=>{const t=`${esc(r.name)} ${esc(n2(+r.total||0))}`;return q&&String(r.name).toLowerCase().includes(q)?`<mark>${t}</mark>`:t}).join(' · ');
+    out+=`<div class="lunch${h.id===cur?' cur':''}" data-h="${esc(h.id)}">
+      <div class="dd"><b>${d.getDate()}</b><span>${esc(d.toLocaleDateString('en-MY',{month:'short'}))}<br>${esc(d.toLocaleDateString('en-MY',{weekday:'short'}))}</span></div>
+      <div class="lt">${esc(h.place||'Lunch')} <small>· ${(h.rows||[]).length} ${(h.rows||[]).length===1?'person':'people'}${h.payee?' · pay to '+esc(h.payee):''}${h.by?' · by '+esc(h.by):''}</small></div>
+      <div class="la"><span class="num">${esc(rm(+h.grand||0))}</span><div><button data-a="open">${h.id===cur?'Editing':'Open'}</button><button class="del" data-a="del" aria-label="Delete this lunch">Delete</button></div></div>
+      <div class="lm">${names}</div></div>`;
+  }
+  $('hlist').innerHTML=out;
+}
+$('hq').addEventListener('input',renderHist);$('hm').addEventListener('change',renderHist);
+let pendingDel=null;
+$('hlist').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-h]').dataset.h;const h=hist.find(x=>x.id===id);if(!h)return;
+  if(b.dataset.a==='open'){
+    cur=id;loaded=true;isSample=false;people=JSON.parse(JSON.stringify(h.people||[]));
+    for(const k of optIds){const el=$(k);if(h.o&&k in h.o)el.type==='checkbox'?el.checked=h.o[k]:el.value=h.o[k]}
+    renderPeople();calc();renderHist();toast('Opened '+pd(h.date).toLocaleDateString('en-MY',{day:'numeric',month:'short'})+'. Changes save when you tap Save.');
+    document.querySelector('header').scrollIntoView({behavior:'smooth'});
+  }else{
+    if(pendingDel!==id){pendingDel=id;b.textContent='Tap again to delete';setTimeout(()=>{if(pendingDel===id){pendingDel=null;b.textContent='Delete'}},3000);return}
+    pendingDel=null;
+    try{if(db)await db.collection('lunches').doc(id).delete();else{hist=localHist().filter(x=>x.id!==id);localStorage.setItem(HKEY,JSON.stringify(hist));renderHist()}
+      if(id===cur){cur=uid();loaded=false;save()}}catch(err){toast('Could not delete right now.')}
+  }
+});
+function startLocal(){hist=localHist();$('hnote').textContent='Saved on this device only. Tap “Save to past lunches” after each lunch.';renderHist()}
+
+renderPeople();calc();
+if(window.claude){
+  (async()=>{
+    try{db=await window.claude.use('db')}catch(e){db=null}
+    if(!db)return startLocal();
+    const t=setTimeout(()=>{if(!hist.length)$('hlist').innerHTML='<p class="hempty">Can’t reach past lunches yet. Check your connection.</p>'},10000);
+    db.collection('lunches').onSnapshot(snap=>{if(!snap.metadata.fromCache)clearTimeout(t);hist=snap.docs.map(d=>({...d.data(),id:d.id}));renderHist()},
+      err=>{clearTimeout(t);$('hlist').innerHTML='<p class="hempty">Past lunches aren’t available right now.</p>'});
+  })();
+}else startLocal();
+if(window.claude){(async()=>{try{dl=await window.claude.use('downloads')}catch(e){}if(dl)$('savePng').hidden=false})()}
+else{
+  // Standalone (e.g. GitHub Pages): share sheet on phones, normal download elsewhere
+  dl={save:async({filename,data})=>{
+    const file=new File([data],filename,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'bayorbayor'});return}catch(e){if(e.name==='AbortError')throw{code:'declined'}}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  }};
+  $('savePng').hidden=false;$('savePng').textContent=navigator.canShare?'Share / Save PNG':'Save PNG';
+}
+}
+</script>
+</body>
+</html>
